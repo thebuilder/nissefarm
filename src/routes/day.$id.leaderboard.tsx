@@ -16,6 +16,7 @@ function Leaderboard() {
   // A day that cannot be played has no board yet.
   if (farm === null) return <Navigate to="/day/$id" params={{ id }} replace />
   const { day, entries, shared, failed } = farm
+  const mine = entries.find((entry) => entry.mine)
   const note = failed
     ? "The leaderboard could not be reached. Try again in a moment."
     : entries.length === 0
@@ -26,7 +27,15 @@ function Leaderboard() {
       <div className="board">
         <header>
           <h2><span className="tag">{day.id}</span><span>{day.title}</span></h2>
-          <Link className="board-back" to="/day/$id" params={{ id }}>Back to the farm</Link>
+          <div className="board-acts">
+            {/* Offered once you have a run on the board: the link carries its score. */}
+            {mine !== undefined && (
+              <button type="button" className="board-dare" onClick={() => void copy(challengeUrl(day.id, mine)).then(setCopied)}>
+                {copied === null ? "Copy challenge link" : copied ? "Link copied" : "Could not copy"}
+              </button>
+            )}
+            <Link className="board-back" to="/day/$id" params={{ id }}>Back to the farm</Link>
+          </div>
         </header>
         <ol className="ranks">
           {entries.length > 0 && (
@@ -41,15 +50,8 @@ function Leaderboard() {
               <span className="figure" title={`${entry.carrots} carrots`}>{entry.carrots}</span>
               <span className="figure" title={`${entry.ticks} ticks`}>{entry.ticks}</span>
               <span className="figure" title={`${entry.chars} characters`}>{entry.chars}</span>
-              <span className="acts">
-                {entry.mine && (
-                  <button type="button" onClick={() => void copy(challengeUrl(day.id, entry)).then(setCopied)}>
-                    {copied === null ? "Challenge" : copied ? "Link copied" : "Could not copy"}
-                  </button>
-                )}
-                {/* Their moves replayed on your farm, never their code. */}
-                <button type="button" onClick={() => void navigate({ to: "/day/$id", params: { id } }).then(() => farm.watch(entry))}>Watch</button>
-              </span>
+              {/* Their moves replayed on your farm, never their code. */}
+              <button type="button" onClick={() => void navigate({ to: "/day/$id", params: { id } }).then(() => farm.watch(entry))}>Watch</button>
             </li>
           ))}
         </ol>
