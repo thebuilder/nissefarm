@@ -75,7 +75,22 @@ monaco.editor.defineTheme("nisse", {
     "editorSuggestWidget.selectedBackground": "#2c467a",
     "editorHoverWidget.background": "#16233f",
     "editorHoverWidget.border": "#2c467a",
-    "scrollbarSlider.background": "#2c467a80"
+    "scrollbarSlider.background": "#2c467a80",
+    "menu.background": "#16233f",
+    "menu.foreground": "#f6ecd9",
+    "menu.selectionBackground": "#2c467a",
+    "menu.selectionForeground": "#ffffff",
+    "menu.separatorBackground": "#2c467a",
+    "menu.border": "#2c467a",
+    "editorWidget.background": "#16233f",
+    "editorWidget.border": "#2c467a",
+    "quickInput.background": "#16233f",
+    "quickInput.foreground": "#f6ecd9",
+    "quickInputList.focusBackground": "#2c467a",
+    "list.hoverBackground": "#1d2d55",
+    "input.background": "#0f1a36",
+    "input.border": "#2c467a",
+    "focusBorder": "#ffcf70"
   }
 })
 
@@ -116,6 +131,8 @@ export const createEditor = (host: HTMLElement, initial: string): FarmEditor => 
     stickyScroll: { enabled: false },
     guides: { indentation: true },
     fixedOverflowWidgets: true,
+    // The right-click menu is styled by the page's own stylesheet, which a shadow root would shut out.
+    useShadowDOM: false,
     lineNumbersMinChars: 3,
     glyphMargin: false,
     folding: false

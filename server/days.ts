@@ -1,5 +1,9 @@
-import type { Day } from "./types.ts"
+import type { Day } from "../src/sim/types.js"
 
+/**
+ * The content of each day. This file stays on the server: the page asks
+ * /api/day for one day at a time and only gets it once that day has opened.
+ */
 export const days: ReadonlyArray<Day> = [
   {
     id: 1,
@@ -24,4 +28,3 @@ harvest()
   }
 ]
 
-export const dayById = (id: number): Day => days.find((day) => day.id === id) ?? days[0]!

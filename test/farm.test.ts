@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { execute, type Api } from "../src/runtime/execute.ts"
-import { days } from "../src/sim/days.ts"
+import { days } from "../server/days.ts"
 
 const day = days[0]!
 
