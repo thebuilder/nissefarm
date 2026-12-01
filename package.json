@@ -1,0 +1,32 @@
+{
+  "name": "nissefarm",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "runtime": "vite build -c vite.runtime.config.ts",
+    "dev": "npm run runtime && vite",
+    "build": "npm run runtime && vite build",
+    "preview": "vite preview",
+    "check": "tsc && vitest run",
+    "test": "vitest run"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@pixi/3d": "^0.1.0",
+    "@typeonce/ritmo": "^0.28.0",
+    "@typeonce/ritmo-browser": "^0.28.0",
+    "@ui-sdk/web": "^0.1.0-beta.23",
+    "monaco-editor": "^0.58.0",
+    "pixi.js": "^8.23.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "devDependencies": {
+    "@types/web": "^0.0.368"
+  },
+  "type": "module",
+  "private": true
+}
