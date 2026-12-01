@@ -3,9 +3,9 @@
  * tick, so a run is a replay: views scrub through the frames, and a server can
  * run the same program again to check a score.
  */
-import { createFarm } from "../sim/game.ts"
-import type { ActionKind, Command, Day, Direction, FarmView } from "../sim/types.ts"
-import { directions } from "../sim/types.ts"
+import { createFarm } from "../sim/game.js"
+import type { ActionKind, Command, Day, Direction, FarmView } from "../sim/types.js"
+import { directions } from "../sim/types.js"
 
 export interface Frame {
   readonly tick: number

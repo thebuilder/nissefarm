@@ -5,7 +5,7 @@ import { blocks } from "./editor/snippets.ts"
 import type { Frame, RunResult } from "./runtime/execute.ts"
 import { replay } from "./runtime/execute.ts"
 import { runProgram } from "./runtime/run.ts"
-import { better, connect, type Entry } from "./scores/scores.ts"
+import { better, connect, signInUrl, signOut, type Entry } from "./scores/scores.ts"
 import type { Day } from "./sim/types.ts"
 import { createFarmView } from "./view/farm-view.ts"
 
@@ -152,7 +152,33 @@ export const play = async (day: Day, redrawDoors: () => void): Promise<void> => 
   /** Characters of code that count: everything but whitespace. */
   const codeSize = () => editor.value().replace(/\s/g, "").length
 
-  const scores = connect()
+  const home = await connect()
+  const scores = Promise.resolve(home)
+
+  // Who is playing: a Slack sign-in on a shared board, nothing at all on a local one.
+  const who = el("who")
+  if (home.shared && home.person !== null) {
+    const out = document.createElement("button")
+    out.type = "button"
+    out.className = "person"
+    out.title = "Sign out"
+    if (home.person.picture !== null) {
+      const face = document.createElement("img")
+      face.src = home.person.picture
+      face.alt = ""
+      face.width = face.height = 28
+      out.append(face)
+    }
+    out.append(home.person.name)
+    out.addEventListener("click", () => void signOut())
+    who.append(out)
+  } else if (home.shared) {
+    const sign = document.createElement("a")
+    sign.className = "person"
+    sign.href = signInUrl()
+    sign.textContent = "Sign in with Slack"
+    who.append(sign)
+  }
   let mine: Entry | null = null
   /** The run on screen, when it finished without an error and is the player's own. */
   let finished: { carrots: number; ticks: number; chars: number; moves: string } | null = null
@@ -173,10 +199,11 @@ export const play = async (day: Day, redrawDoors: () => void): Promise<void> => 
     el("result-count").textContent = String(run.carrots)
     el("result-ticks").textContent = String(run.ticks)
     el("result-chars").textContent = String(run.chars)
-    // Submitting is offered when this run would move you up the board.
+    // Submitting is offered when this run would move you up the board. A shared board needs a name first.
     const improves = run.carrots > 0 && (mine === null || better(run, mine) < 0)
-    submitLabel.textContent = improves ? "Submit" : "Leaderboard"
-    submit.dataset.does = improves ? "submit" : "board"
+    const does = !improves ? "board" : home.shared && home.person === null ? "sign-in" : "submit"
+    submitLabel.textContent = does === "submit" ? "Submit" : does === "sign-in" ? "Sign in with Slack to submit" : "Leaderboard"
+    submit.dataset.does = does
     if (complete) farm.celebrate()
   }
 
@@ -298,7 +325,15 @@ export const play = async (day: Day, redrawDoors: () => void): Promise<void> => 
       if (entry.mine) row.className = "mine"
       const name = document.createElement("span")
       name.className = "who"
-      name.textContent = entry.name
+      if (entry.picture !== null) {
+        const face = document.createElement("img")
+        face.src = entry.picture
+        face.alt = ""
+        face.width = face.height = 24
+        face.loading = "lazy"
+        name.append(face)
+      }
+      name.append(entry.name)
       const figure = (value: number, unit: string) => {
         const cell = document.createElement("span")
         cell.className = "figure"
@@ -344,7 +379,10 @@ export const play = async (day: Day, redrawDoors: () => void): Promise<void> => 
   }
   const go = (path: string) => {
     if (location.pathname !== path) history.pushState(null, "", path)
-    route()
+    // Cross-fade between the farm and the board where the browser can.
+    const fade = (document as { startViewTransition?: (change: () => void) => unknown }).startViewTransition
+    if (fade === undefined) route()
+    else fade.call(document, route)
   }
   boardLink.hidden = false
   backLink.href = farmPath
@@ -358,15 +396,38 @@ export const play = async (day: Day, redrawDoors: () => void): Promise<void> => 
   }
   addEventListener("popstate", route)
   route()
-  void drawBoard()
+  await drawBoard()
+
+  // Back from signing in with a run in hand: submit it and show where it landed.
+  try {
+    const kept = sessionStorage.getItem(`nissefarm:pending:${day.id}`)
+    if (kept !== null && home.shared && home.person !== null) {
+      sessionStorage.removeItem(`nissefarm:pending:${day.id}`)
+      const pending = JSON.parse(kept) as { moves: string; chars: number }
+      await home.submit(day, { moves: pending.moves, chars: pending.chars })
+      go(boardPath)
+    }
+  } catch {
+    // The run can be made and submitted again.
+  }
 
   submit.addEventListener("action", async () => {
     if (finished === null) return
+    if (submit.dataset.does === "sign-in") {
+      // Keep the run through the trip to Slack; it is submitted on the way back.
+      try {
+        sessionStorage.setItem(`nissefarm:pending:${day.id}`, JSON.stringify(finished))
+      } catch {
+        // Without storage the run has to be made again after signing in.
+      }
+      location.assign(signInUrl())
+      return
+    }
     if (submit.dataset.does === "submit") {
       submit.disabled = true
       try {
         await (await scores).submit(day, { moves: finished.moves, chars: finished.chars })
-        mine = { id: "me", name: "You", mine: true, ...finished }
+        mine = { id: "me", name: "You", picture: null, mine: true, ...finished }
         store.write(`best:${day.id}`, String(Math.max(finished.carrots, Number(store.read(`best:${day.id}`) ?? 0))))
       } catch {
         submitLabel.textContent = "Could not submit. Try again"

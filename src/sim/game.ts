@@ -3,7 +3,7 @@
  * commands always produce the same farm, in the browser, in a worker or in Node.
  */
 import { Descriptor, Schema } from "@typeonce/ritmo"
-import type { Command, Crop, Day, FarmView, Outcome } from "./types.ts"
+import type { Command, Crop, Day, FarmView, Outcome } from "./types.js"
 
 const delta = {
   north: { x: 0, y: 1 },

@@ -18,14 +18,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Fredoka:wght@400..700&display=swap">
 </head>
-<body>
+<body class="loading">
   <header class="top">
     <h1 class="mark"><a href="/">
       <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 22c2-9 6-16 12-18 3-1 6 1 7 4l-4-1c-2 4-3 9-3 15z" fill="#c8322b"/><path d="M3 21h16v4H3z" fill="#f6ecd9"/><circle cx="24" cy="9" r="3" fill="#f6ecd9"/></svg>
       Nissefarm</a>
     </h1>
-    <ol class="doors" id="doors" aria-label="Days"></ol>
+    <ol class="doors" id="doors" aria-label="Days"><!-- doors --></ol>
     <a class="board-open" href="/" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1h8v2h3v2a3 3 0 0 1-3 3 4 4 0 0 1-3 2.9V13h2v2H5v-2h2v-2.1A4 4 0 0 1 4 8a3 3 0 0 1-3-3V3h3zm8 5a1 1 0 0 0 1-1V5h-1zM4 6V5H3a1 1 0 0 0 1 1z"/></svg>Leaderboard</a>
+    <div class="who" id="who"></div>
   </header>
   <ui-resizable class="stage" id="stage" auto-save-id="nissefarm-split">
     <ui-resizable-panel class="code" default-size="44" min-size="24" aria-label="Program">

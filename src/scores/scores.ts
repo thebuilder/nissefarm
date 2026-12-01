@@ -1,59 +1,60 @@
 /**
- * The leaderboard. A submitted run is stored as its moves, never its code:
- * the score shown is always recomputed by replaying those moves, so a row
- * cannot claim more than its run earned.
+ * The leaderboard, as the page sees it. A submitted run is its moves, never
+ * its code: the server replays the moves to score them, and watching
+ * someone's farm replays them here.
  *
- * Two homes for the data: the shared store of a published Claude artifact,
- * or this browser alone when there is none (local development). A hosted
- * version adds a third by returning the same `Scores` shape from `connect`.
+ * When the deployment has Slack sign-in and a database, the board is shared.
+ * Without them (local development) scores stay in this browser.
  */
 import { replay } from "../runtime/execute.ts"
 import type { Day } from "../sim/types.ts"
+import { better, type Ranked } from "./rank.ts"
 
-export interface Entry {
+export { better }
+
+export interface Entry extends Ranked {
   readonly id: string
   readonly name: string
+  readonly picture: string | null
   readonly mine: boolean
-  readonly carrots: number
-  readonly ticks: number
-  /** Characters of code, not counting whitespace. The tie-break after carrots and ticks. */
-  readonly chars: number
   readonly moves: string
 }
 
 export interface Scores {
   /** True when everyone who opens the page sees the same board. */
   readonly shared: boolean
+  /** The signed-in person, on a shared board. */
+  readonly person: { readonly name: string; readonly picture: string | null } | null
   readonly list: (day: Day) => Promise<ReadonlyArray<Entry>>
+  /** Submits a run. On a shared board this needs a signed-in person. */
   readonly submit: (day: Day, run: { moves: string; chars: number }) => Promise<void>
 }
 
-/** More carrots first, then fewer ticks, then less code. */
-export const better = (a: Pick<Entry, "carrots" | "ticks" | "chars">, b: Pick<Entry, "carrots" | "ticks" | "chars">): number =>
-  b.carrots - a.carrots || a.ticks - b.ticks || a.chars - b.chars
+/** Where to send someone to sign in, coming back to the page they are on. */
+export const signInUrl = (): string => `/api/auth/login?return=${encodeURIComponent(location.pathname)}`
 
-interface Stored {
-  readonly moves: string
-  readonly chars: number
+export const signOut = async (): Promise<void> => {
+  await fetch("/api/auth/logout", { method: "POST" })
+  location.reload()
 }
 
-/** Stored rows are whatever someone wrote; keep only what a replay can vouch for. */
-const read = (day: Day, raw: unknown): (Stored & { carrots: number; ticks: number }) | null => {
+/** A row is only shown if its moves really are a run of this day. */
+const checked = (day: Day, raw: unknown): { moves: string; chars: number; carrots: number; ticks: number } | null => {
   if (typeof raw !== "object" || raw === null) return null
   const { moves, chars } = raw as { moves?: unknown; chars?: unknown }
   if (typeof moves !== "string" || moves.length > day.ticks || !/^[neswph.]*$/.test(moves)) return null
   if (typeof chars !== "number" || !Number.isFinite(chars) || chars < 0) return null
   const run = replay(day, moves)
-  if (run.error !== null) return null
-  return { moves, chars: Math.floor(chars), carrots: run.carrots, ticks: run.ticks }
+  return run.error === null ? { moves, chars: Math.floor(chars), carrots: run.carrots, ticks: run.ticks } : null
 }
 
 const local: Scores = {
   shared: false,
+  person: null,
   async list(day) {
     try {
-      const mine = read(day, JSON.parse(localStorage.getItem(`nissefarm:score:${day.id}`) ?? "null"))
-      return mine === null ? [] : [{ id: "me", name: "You", mine: true, ...mine }]
+      const mine = checked(day, JSON.parse(localStorage.getItem(`nissefarm:score:${day.id}`) ?? "null"))
+      return mine === null ? [] : [{ id: "me", name: "You", picture: null, mine: true, ...mine }]
     } catch {
       return []
     }
@@ -67,36 +68,31 @@ const local: Scores = {
   }
 }
 
-// The parts of a Claude artifact's runtime this file uses.
-interface Snapshot { readonly id: string; readonly exists: boolean; data(): Record<string, unknown> | undefined }
-interface Doc { get(): Promise<Snapshot>; set(data: Record<string, unknown>): Promise<void> }
-interface Store { collection(path: string): { get(): Promise<{ docs: ReadonlyArray<Snapshot> }>; doc(id: string): Doc } }
-interface People { id(): Promise<string | null>; profiles(ids: ReadonlyArray<string>): Promise<Record<string, { name?: string } | undefined>> }
-interface Host { use(name: string): Promise<unknown> }
-
-/** Finds the shared store when the page runs as a Claude artifact; otherwise scores stay in this browser. */
 export const connect = async (): Promise<Scores> => {
-  const host = (globalThis as { claude?: Host }).claude
-  if (host === undefined) return local
-  const [db, people] = (await Promise.all([host.use("db"), host.use("user")]).catch(() => [null, null])) as [Store | null, People | null]
-  const me = (await people?.id()) ?? null
-  if (db === null || people === null || me === null) return local
-  // One document per person, holding their best run for each day under d1, d2, ...
-  const board = db.collection("scores")
+  const me = await fetch("/api/me").then((response) => response.ok ? response.json() : null).catch(() => null) as
+    { signIn: boolean; board: boolean; person: { name: string; picture: string | null } | null } | null
+  if (me === null || !me.signIn || !me.board) return local
   return {
     shared: true,
+    person: me.person,
     async list(day) {
-      const rows = (await board.get()).docs.flatMap((doc) => {
-        const entry = read(day, doc.data()?.[`d${day.id}`])
-        return entry === null ? [] : [{ id: doc.id, ...entry }]
-      })
-      const names = await people.profiles(rows.map((row) => row.id)).catch(() => ({}) as Record<string, { name?: string } | undefined>)
-      return rows.map((row) => ({ ...row, mine: row.id === me, name: names[row.id]?.name || "Someone" })).sort(better)
+      const response = await fetch(`/api/scores?day=${day.id}`)
+      if (!response.ok) throw new Error("The leaderboard could not be reached")
+      const rows = await response.json() as ReadonlyArray<Record<string, unknown>>
+      return rows.flatMap((row) => {
+        const run = checked(day, row)
+        if (run === null || typeof row.id !== "string") return []
+        const picture = typeof row.picture === "string" && row.picture.startsWith("https://") ? row.picture : null
+        return [{ id: row.id, name: typeof row.name === "string" ? row.name : "Someone", picture, mine: row.mine === true, ...run }]
+      }).sort(better)
     },
     async submit(day, run) {
-      const mine = board.doc(me)
-      const before = (await mine.get()).data() ?? {}
-      await mine.set({ ...before, [`d${day.id}`]: { moves: run.moves, chars: run.chars, at: Date.now() } })
+      const response = await fetch("/api/scores", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ day: day.id, ...run })
+      })
+      if (!response.ok) throw new Error("The run could not be submitted")
     }
   }
 }

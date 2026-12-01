@@ -33,9 +33,34 @@ One limit: the rules of the simulation are in the page's code, so a new mechanic
 
 `public/og` holds one image per day and one for the front page. The build writes a page per day into `dist/day/N` so a shared link previews as that day. To redraw the images after the look changes: start the built site, then `python3 scripts/og.py` (needs Playwright for Python and Chrome).
 
-## Leaderboard
+## Leaderboard and sign-in
 
-`src/scores/scores.ts` stores a submitted run as its moves, not its code. Every score on the board is recomputed by replaying those moves, and watching someone's farm replays them too. Until a shared store is connected, `connect()` keeps scores in this browser. To share them, return the same `Scores` shape from `connect()` backed by an API.
+A submitted run is stored as its moves, not its code. The server replays the moves to score them (`server/runs.ts`), so a row cannot claim more than it earned, and watching someone's farm replays the same moves in the page.
+
+The shared board needs two things on the deployment. Without them the game still works, and scores stay in each browser.
+
+**Slack sign-in.** Create a Slack app in your workspace (api.slack.com/apps, "From a manifest") with:
+
+```yaml
+display_information:
+  name: Nissefarm
+oauth_config:
+  redirect_urls:
+    - https://nissefarm.vercel.app/api/auth/callback
+  scopes:
+    user:
+      - openid
+      - profile
+```
+
+Then set these environment variables on the Vercel project:
+
+- `SLACK_CLIENT_ID` and `SLACK_CLIENT_SECRET`, from the app's Basic Information page
+- `SLACK_TEAM_ID` (optional), to turn away sign-ins from any other workspace
+
+The session is a signed cookie holding the person's Slack id, name and picture. Nothing about a session is stored on the server.
+
+**A Postgres database.** Add Neon to the project from Vercel's Storage tab. It sets `DATABASE_URL`, and the `runs` table is created on first use.
 
 ## Adding a day
 

@@ -14,6 +14,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@pixi/3d": "^0.1.0",
     "@typeonce/ritmo": "^0.28.0",
     "@typeonce/ritmo-browser": "^0.28.0",

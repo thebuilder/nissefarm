@@ -23,7 +23,8 @@ const dayInPath = (): number | null => {
 
 // The calendar: one paper door per day, each a link. Doors that have not opened yet stay shut.
 const drawDoors = (calendar: Calendar, current: number | null) => {
-  el("doors").replaceChildren(...calendar.days.map((entry) => {
+  const doors = el("doors")
+  const made = calendar.days.map((entry) => {
     const door = document.createElement("li")
     const link = document.createElement("a")
     link.href = `/day/${entry.id}`
@@ -31,8 +32,8 @@ const drawDoors = (calendar: Calendar, current: number | null) => {
     door.className = here && entry.open ? "door open" : entry.open ? "door opened" : "door"
     const flap = document.createElement("span")
     flap.className = "flap"
+    if (here) link.setAttribute("aria-current", "page")
     if (here && entry.open) {
-      link.setAttribute("aria-current", "page")
       const inside = document.createElement("span")
       inside.className = "inside"
       inside.textContent = String(entry.id)
@@ -42,20 +43,25 @@ const drawDoors = (calendar: Calendar, current: number | null) => {
       link.append(inside)
     } else {
       flap.textContent = String(entry.id)
-      if (here) link.setAttribute("aria-current", "page")
     }
     link.setAttribute("aria-label", entry.open ? `Day ${entry.id}` : `Day ${entry.id}, not open yet`)
     link.append(flap)
     door.append(link)
     return door
-  }))
+  })
+  doors.replaceChildren(...made)
+  doors.querySelector(".open")?.scrollIntoView({ block: "nearest", inline: "nearest" })
 }
+
+/** Everything on the page appears together, once it is ready, not piece by piece. */
+const reveal = () => document.body.classList.remove("loading")
 
 /** A door that cannot be played: not open yet, not written yet, or out of reach. */
 const showClosed = (id: number | null, message: string, opensAt: number | null, serverNow: number) => {
   el("stage").hidden = true
   const closed = el("closed")
   closed.hidden = false
+  reveal()
   el("closed-number").textContent = id === null ? "" : String(id)
   el("closed-message").textContent = message
   const clock = el("closed-clock")
@@ -111,6 +117,7 @@ const boot = async () => {
     document.title = `Nissefarm, day ${answer.day.id}`
     const { play } = await import("./play.ts")
     await play(answer.day, () => drawDoors(calendar, current))
+    reveal()
   }
 }
 

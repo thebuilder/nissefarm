@@ -9,8 +9,10 @@ const site = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.
 /** Each day gets a page of its own, so a link to /day/7 previews as day 7. */
 const dayPages = (): Plugin => ({
   name: "nissefarm:day-pages",
-  apply: "build",
-  transformIndexHtml: (html) => html.replaceAll("__SITE__", site),
+  // The 24 doors are in the page from the first paint, so the header never changes size while the calendar loads.
+  transformIndexHtml: (html) => html
+    .replaceAll("__SITE__", site)
+    .replace("<!-- doors -->", Array.from({ length: 24 }, (_, index) => `<li class="door"><a href="/day/${index + 1}"><span class="flap">${index + 1}</span></a></li>`).join("")),
   async closeBundle() {
     const html = await readFile("dist/index.html", "utf8").catch(() => null)
     if (html === null) return
@@ -20,6 +22,7 @@ const dayPages = (): Plugin => ({
         .replace('property="og:title" content="Nissefarm"', `property="og:title" content="Nissefarm, day ${day}"`)
         .replace(`content="${site}/"`, `content="${site}/day/${day}"`)
         .replace("/og/nissefarm.jpg", `/og/day-${day}.jpg`)
+        .replace('class="board-open" href="/" hidden', `class="board-open" href="/day/${day}/leaderboard"`)
       await mkdir(join("dist", "day", String(day)), { recursive: true })
       await writeFile(join("dist", "day", String(day), "index.html"), page)
     }
@@ -31,13 +34,20 @@ const localApi = (): Plugin => {
   let loader: ViteDevServer | undefined
   const serve = async (request: IncomingMessage, response: ServerResponse, next: () => void) => {
     const url = new URL(request.url ?? "/", "http://localhost")
-    const name = /^\/api\/([a-z-]+)$/.exec(url.pathname)?.[1]
+    const name = /^\/api\/([a-z-]+(?:\/[a-z-]+)?)$/.exec(url.pathname)?.[1]
     if (name === undefined || loader === undefined) return next()
     try {
       const handler = (await loader.ssrLoadModule(`/api/${name}.ts`)).default as { fetch(request: Request): Response | Promise<Response> }
-      const answer = await handler.fetch(new Request(url, { method: request.method ?? "GET" }))
+      const chunks: Array<Buffer> = []
+      for await (const chunk of request) chunks.push(chunk as Buffer)
+      const sending = request.method !== undefined && request.method !== "GET" && request.method !== "HEAD"
+      const answer = await handler.fetch(new Request(url, {
+        method: request.method ?? "GET",
+        headers: Object.entries(request.headers).flatMap(([key, value]) => typeof value === "string" ? [[key, value] as [string, string]] : []),
+        ...(sending ? { body: Buffer.concat(chunks) } : {})
+      }))
       response.statusCode = answer.status
-      answer.headers.forEach((value, key) => response.setHeader(key, value))
+      answer.headers.forEach((value, key) => key === "set-cookie" ? response.appendHeader(key, value) : response.setHeader(key, value))
       response.end(await answer.text())
     } catch (error) {
       response.statusCode = 500

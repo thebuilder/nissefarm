@@ -576,3 +576,32 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* Monaco's menus sit in the page now, so keep the page's link styling off them. */
 .monaco-menu a, .monaco-menu a:hover { text-decoration: none; }
+
+/* Who is signed in */
+.who { display: flex; align-items: center; }
+.who:empty { display: none; }
+.person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--ink);
+  color: var(--cream);
+  font: 600 14px/1 var(--display);
+  text-decoration: none;
+  white-space: nowrap;
+}
+a.person { padding-inline: 14px; }
+.person:hover { border-color: #4a5f9c; }
+.person img { border-radius: 50%; }
+.ranks .who { display: flex; align-items: center; gap: 8px; }
+.ranks .who img { flex: none; border-radius: 50%; }
+
+/* One reveal: the page appears whole once it is ready, over the same night sky it will sit on. */
+body { background: linear-gradient(#070d1f, #101c44 45%, #25346f 78%, #3d4690) fixed var(--night); }
+.stage, .closed, .board-page, .who, .board-open { transition: opacity 260ms ease; }
+body.loading :is(.stage, .closed, .board-page, .who, .board-open) { opacity: 0; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
