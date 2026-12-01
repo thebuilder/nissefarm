@@ -1,4 +1,4 @@
-import { cookie, safePath, seal, slack, stateCookie, token } from "../../server/session.js"
+import { cookie, safePath, seal, slack, stateCookie, token } from "../session.js"
 
 /** Sends the visitor to Slack to sign in, remembering where they came from. */
 export default {

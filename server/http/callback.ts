@@ -1,4 +1,4 @@
-import { cookie, cookies, seal, sessionCookie, sessionSeconds, slack, stateCookie, unseal, type Person } from "../../server/session.js"
+import { cookie, cookies, seal, sessionCookie, sessionSeconds, slack, stateCookie, unseal, type Person } from "../session.js"
 
 const refuse = (reason: string) => new Response(`Sign-in did not complete: ${reason}`, { status: 400, headers: { "cache-control": "no-store" } })
 

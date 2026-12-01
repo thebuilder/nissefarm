@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import login from "../api/auth/login.ts"
-import me from "../api/me.ts"
+import login from "../server/http/login.ts"
 import { days } from "../server/days.ts"
 import { judge } from "../server/runs.ts"
 import { cookie, safePath, seal, sessionCookie, unseal, whoIs } from "../server/session.ts"
@@ -66,10 +65,6 @@ describe("signing in", () => {
     expect(to.searchParams.get("redirect_uri")).toBe("https://nissefarm.test/api/auth/callback")
     const kept = unseal<{ state: string; back: string }>(decodeURIComponent(response.headers.get("set-cookie")!.split(";")[0]!.split("=")[1]!))
     expect(kept).toEqual({ state: to.searchParams.get("state"), back: "/day/1" })
-  })
-
-  it("tells the page what this deployment has set up", async () => {
-    expect(await me.fetch(new Request("https://nissefarm.test/api/me")).json()).toEqual({ signIn: true, board: false, person: null })
   })
 })
 

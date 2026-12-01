@@ -3,8 +3,9 @@
  * its code: the server replays the moves to score them, and watching
  * someone's farm replays them here.
  *
- * When the deployment has Slack sign-in and a database, the board is shared.
- * Without them (local development) scores stay in this browser.
+ * When the deployment has Slack sign-in and a database, the board is shared
+ * and comes from the server. Without them (local development) a player's
+ * runs stay in this browser, through the two functions at the bottom.
  */
 import { replay } from "../runtime/execute.ts"
 import type { Day } from "../sim/types.ts"
@@ -20,79 +21,27 @@ export interface Entry extends Ranked {
   readonly moves: string
 }
 
-export interface Scores {
-  /** True when everyone who opens the page sees the same board. */
-  readonly shared: boolean
-  /** The signed-in person, on a shared board. */
-  readonly person: { readonly name: string; readonly picture: string | null } | null
-  readonly list: (day: Day) => Promise<ReadonlyArray<Entry>>
-  /** Submits a run. On a shared board this needs a signed-in person. */
-  readonly submit: (day: Day, run: { moves: string; chars: number }) => Promise<void>
-}
-
 /** Where to send someone to sign in, coming back to the page they are on. */
-export const signInUrl = (): string => `/api/auth/login?return=${encodeURIComponent(location.pathname)}`
+export const signInUrl = (from: string): string => `/api/auth/login?return=${encodeURIComponent(from)}`
 
-export const signOut = async (): Promise<void> => {
-  await fetch("/api/auth/logout", { method: "POST" })
-  location.reload()
-}
-
-/** A row is only shown if its moves really are a run of this day. */
-const checked = (day: Day, raw: unknown): { moves: string; chars: number; carrots: number; ticks: number } | null => {
-  if (typeof raw !== "object" || raw === null) return null
-  const { moves, chars } = raw as { moves?: unknown; chars?: unknown }
-  if (typeof moves !== "string" || moves.length > day.ticks || !/^[neswph.]*$/.test(moves)) return null
-  if (typeof chars !== "number" || !Number.isFinite(chars) || chars < 0) return null
-  const run = replay(day, moves)
-  return run.error === null ? { moves, chars: Math.floor(chars), carrots: run.carrots, ticks: run.ticks } : null
-}
-
-const local: Scores = {
-  shared: false,
-  person: null,
-  async list(day) {
-    try {
-      const mine = checked(day, JSON.parse(localStorage.getItem(`nissefarm:score:${day.id}`) ?? "null"))
-      return mine === null ? [] : [{ id: "me", name: "You", picture: null, mine: true, ...mine }]
-    } catch {
-      return []
-    }
-  },
-  async submit(day, run) {
-    try {
-      localStorage.setItem(`nissefarm:score:${day.id}`, JSON.stringify(run))
-    } catch {
-      // Without storage a local score lasts as long as the page.
-    }
+/** This browser's own run of a day, checked by replaying it. */
+export const localRuns = (day: Day): ReadonlyArray<Entry> => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(`nissefarm:score:${day.id}`) ?? "null") as { moves?: unknown; chars?: unknown } | null
+    if (raw === null || typeof raw.moves !== "string" || typeof raw.chars !== "number") return []
+    if (raw.moves.length > day.ticks || !/^[neswph.]*$/.test(raw.moves)) return []
+    const run = replay(day, raw.moves)
+    if (run.error !== null) return []
+    return [{ id: "me", name: "You", picture: null, mine: true, moves: raw.moves, chars: Math.floor(raw.chars), carrots: run.carrots, ticks: run.ticks }]
+  } catch {
+    return []
   }
 }
 
-export const connect = async (): Promise<Scores> => {
-  const me = await fetch("/api/me").then((response) => response.ok ? response.json() : null).catch(() => null) as
-    { signIn: boolean; board: boolean; person: { name: string; picture: string | null } | null } | null
-  if (me === null || !me.signIn || !me.board) return local
-  return {
-    shared: true,
-    person: me.person,
-    async list(day) {
-      const response = await fetch(`/api/scores?day=${day.id}`)
-      if (!response.ok) throw new Error("The leaderboard could not be reached")
-      const rows = await response.json() as ReadonlyArray<Record<string, unknown>>
-      return rows.flatMap((row) => {
-        const run = checked(day, row)
-        if (run === null || typeof row.id !== "string") return []
-        const picture = typeof row.picture === "string" && row.picture.startsWith("https://") ? row.picture : null
-        return [{ id: row.id, name: typeof row.name === "string" ? row.name : "Someone", picture, mine: row.mine === true, ...run }]
-      }).sort(better)
-    },
-    async submit(day, run) {
-      const response = await fetch("/api/scores", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ day: day.id, ...run })
-      })
-      if (!response.ok) throw new Error("The run could not be submitted")
-    }
+export const keepLocal = (day: Day, run: { moves: string; chars: number }): void => {
+  try {
+    localStorage.setItem(`nissefarm:score:${day.id}`, JSON.stringify(run))
+  } catch {
+    // Without storage a local score lasts as long as the page.
   }
 }

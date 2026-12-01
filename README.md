@@ -16,16 +16,17 @@ npm run build    # static site in dist/
 - `src/runtime/api.d.ts` is the single description of what a program can call. The editor reads it for completion and hover docs.
 - `src/editor` is Monaco with only TypeScript loaded. `snippets.ts` is the one list behind the building-block buttons, their hints and the editor's snippet completions.
 - `src/view` draws frames with [PixiJS 3D](https://pixijs.com). It never touches the sim, so it can show anyone's replay. `props.ts` holds the models, `kit.ts` the helpers they are built from.
-- `src/main.ts` boots the calendar and the route; `src/play.ts` is one day of the game.
+- The app is TanStack Start: `src/routes/` holds the pages (`day.$id.tsx` is a day, `day.$id.leaderboard.tsx` its leaderboard, laid over the farm so it keeps running), and `src/functions.ts` holds every server function the pages call.
+- `src/play.ts` is one day of the game. It drives the markup in `src/stage.html` directly and only loads in the browser; the route hands it a small `Host` and gets back `watch` and `pause`.
 - The controls are [UI SDK](https://ui-sdk.dev) web components. `nissefarm.snapshot()` and `nissefarm.act()` in the console let an agent read and press them.
 
 ## Days and the calendar
 
 Every day has its own page, `/day/1` to `/day/24`, and its leaderboard at `/day/1/leaderboard`. The front page sends you to the newest day you can play.
 
-A door opens at midnight in Copenhagen (`server/calendar.ts`), and the server's clock decides. Day content lives in `server/days.ts` and never ships in the page: the page asks `/api/day?id=N`, which answers only once that door is open. `/api/days` lists which doors are open.
+A door opens at midnight in Copenhagen (`server/calendar.ts`), and the server's clock decides. Day content lives in `server/days.ts` and never ships in the page bundle: `server/gate.ts` is the only way it leaves the server, and it answers with a day only once that door is open. Pages are rendered on the server, so a day arrives complete, with its own title and preview image.
 
-The functions in `api/` run on Vercel when deployed. `npm run dev` and `npm run preview` run the same functions locally.
+Nitro builds the server; on Vercel it becomes functions with no extra setup. `npm run dev` runs everything locally, and `npm run build && npm run preview` runs the production build.
 
 One limit: the rules of the simulation are in the page's code, so a new mechanic can be read there before its day opens. The content of a day (goal, field, budget, brief) cannot.
 

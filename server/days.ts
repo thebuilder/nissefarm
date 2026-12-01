@@ -28,3 +28,9 @@ harvest()
   }
 ]
 
+
+export type DayAnswer =
+  | { readonly kind: "open"; readonly day: Day }
+  | { readonly kind: "locked"; readonly opensAt: number }
+  | { readonly kind: "unwritten" }
+  | { readonly kind: "none" }

@@ -1,9 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "cleanUrls": true,
-  "trailingSlash": false,
-  "regions": ["arn1"],
-  "rewrites": [
-    { "source": "/day/:id/leaderboard", "destination": "/day/:id" }
-  ]
+  "regions": ["arn1"]
 }

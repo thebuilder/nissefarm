@@ -602,6 +602,8 @@ a.person { padding-inline: 14px; }
 
 /* One reveal: the page appears whole once it is ready, over the same night sky it will sit on. */
 body { background: linear-gradient(#070d1f, #101c44 45%, #25346f 78%, #3d4690) fixed var(--night); }
-.stage, .closed, .board-page, .who, .board-open { transition: opacity 260ms ease; }
-body.loading :is(.stage, .closed, .board-page, .who, .board-open) { opacity: 0; }
+/* The page arrives whole from the server; only the farm has to start up, and it fades in once it has. */
+.stage { transition: opacity 260ms ease; }
+.stage:not([data-ready]) { opacity: 0; }
+@view-transition { navigation: auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }

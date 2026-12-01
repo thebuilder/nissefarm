@@ -1,3 +1,7 @@
 node_modules
 dist
 src/generated
+.output
+.vercel
+.nitro
+.tanstack

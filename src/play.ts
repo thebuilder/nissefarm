@@ -1,15 +1,50 @@
-/** One day of the farm: the brief, the editor, the world, the result and the leaderboard. */
+/**
+ * One day of the farm: the brief, the editor, the world and the result.
+ * It drives the markup in stage.html, and only ever runs in the browser.
+ */
+import "@ui-sdk/web/button"
+import "@ui-sdk/web/collapsible"
+import "@ui-sdk/web/meter"
+import "@ui-sdk/web/resizable"
+import "@ui-sdk/web/segmented-control"
+import "@ui-sdk/web/slider"
+import "@ui-sdk/web/toolbar"
+import "@ui-sdk/web/tooltip"
+import { createAgent } from "@ui-sdk/web/agent"
 import { el, store } from "./dom.ts"
 import { createEditor } from "./editor/editor.ts"
 import { blocks } from "./editor/snippets.ts"
 import type { Frame, RunResult } from "./runtime/execute.ts"
 import { replay } from "./runtime/execute.ts"
 import { runProgram } from "./runtime/run.ts"
-import { better, connect, signInUrl, signOut, type Entry } from "./scores/scores.ts"
+import { better, signInUrl, type Entry } from "./scores/scores.ts"
 import type { Day } from "./sim/types.ts"
 import { createFarmView } from "./view/farm-view.ts"
 
-export const play = async (day: Day, redrawDoors: () => void): Promise<void> => {
+// Lets an agent read the controls and press them: nissefarm.snapshot(), nissefarm.act({ steps }).
+Object.assign(globalThis, { nissefarm: createAgent() })
+
+/** What the game asks of the page around it. */
+export interface Host {
+  /** True when everyone sees the same leaderboard, which then needs a sign-in to submit to. */
+  readonly shared: () => boolean
+  readonly signedIn: () => boolean
+  /** The player's own run on the leaderboard, if they have one. */
+  readonly mine: () => Entry | null
+  readonly submit: (run: { moves: string; chars: number }) => Promise<void>
+  readonly openBoard: () => void
+  /** The player just earned more stars than they had. */
+  readonly starred: () => void
+}
+
+export interface Game {
+  /** Replays someone's run on the farm. */
+  readonly watch: (entry: Entry) => void
+  /** Stops drawing the world while something covers it. */
+  readonly pause: (paused: boolean) => void
+}
+
+export const play = async (day: Day, host: Host): Promise<Game> => {
   const speeds = [1, 4, 16] as const
   /** Ticks per second at 1x. */
   const pace = 5
@@ -152,34 +187,6 @@ export const play = async (day: Day, redrawDoors: () => void): Promise<void> => 
   /** Characters of code that count: everything but whitespace. */
   const codeSize = () => editor.value().replace(/\s/g, "").length
 
-  const home = await connect()
-  const scores = Promise.resolve(home)
-
-  // Who is playing: a Slack sign-in on a shared board, nothing at all on a local one.
-  const who = el("who")
-  if (home.shared && home.person !== null) {
-    const out = document.createElement("button")
-    out.type = "button"
-    out.className = "person"
-    out.title = "Sign out"
-    if (home.person.picture !== null) {
-      const face = document.createElement("img")
-      face.src = home.person.picture
-      face.alt = ""
-      face.width = face.height = 28
-      out.append(face)
-    }
-    out.append(home.person.name)
-    out.addEventListener("click", () => void signOut())
-    who.append(out)
-  } else if (home.shared) {
-    const sign = document.createElement("a")
-    sign.className = "person"
-    sign.href = signInUrl()
-    sign.textContent = "Sign in with Slack"
-    who.append(sign)
-  }
-  let mine: Entry | null = null
   /** The run on screen, when it finished without an error and is the player's own. */
   let finished: { carrots: number; ticks: number; chars: number; moves: string } | null = null
 
@@ -200,8 +207,9 @@ export const play = async (day: Day, redrawDoors: () => void): Promise<void> => 
     el("result-ticks").textContent = String(run.ticks)
     el("result-chars").textContent = String(run.chars)
     // Submitting is offered when this run would move you up the board. A shared board needs a name first.
+    const mine = host.mine()
     const improves = run.carrots > 0 && (mine === null || better(run, mine) < 0)
-    const does = !improves ? "board" : home.shared && home.person === null ? "sign-in" : "submit"
+    const does = !improves ? "board" : host.shared() && !host.signedIn() ? "sign-in" : "submit"
     submitLabel.textContent = does === "submit" ? "Submit" : does === "sign-in" ? "Sign in with Slack to submit" : "Leaderboard"
     submit.dataset.does = does
     if (complete) farm.celebrate()
@@ -271,7 +279,7 @@ export const play = async (day: Day, redrawDoors: () => void): Promise<void> => 
         if (outcome.error === null && outcome.carrots > Number(store.read(`best:${day.id}`) ?? 0)) {
           store.write(`best:${day.id}`, String(outcome.carrots))
           store.write(`stars:${day.id}`, String(starsFor(outcome.carrots)))
-          redrawDoors()
+          host.starred()
         }
       }
       draw()
@@ -298,114 +306,14 @@ export const play = async (day: Day, redrawDoors: () => void): Promise<void> => 
     draw()
   }
 
-  const ranks = el("ranks")
-  const note = el("board-note")
-  el("board-day").textContent = String(day.id)
-  el("board-title").textContent = day.title
-  const drawBoard = async () => {
-    const home = await scores
-    let entries: ReadonlyArray<Entry> = []
-    let failed = false
-    try {
-      entries = await home.list(day)
-    } catch {
-      failed = true
-    }
-    mine = entries.find((entry) => entry.mine) ?? null
-    const head = document.createElement("li")
-    head.className = "head"
-    head.setAttribute("aria-hidden", "true")
-    for (const label of ["", "carrots", "ticks", "chars", ""]) {
-      const cell = document.createElement("span")
-      cell.textContent = label
-      head.append(cell)
-    }
-    ranks.replaceChildren(...(entries.length > 0 ? [head] : []), ...entries.map((entry) => {
-      const row = document.createElement("li")
-      if (entry.mine) row.className = "mine"
-      const name = document.createElement("span")
-      name.className = "who"
-      if (entry.picture !== null) {
-        const face = document.createElement("img")
-        face.src = entry.picture
-        face.alt = ""
-        face.width = face.height = 24
-        face.loading = "lazy"
-        name.append(face)
-      }
-      name.append(entry.name)
-      const figure = (value: number, unit: string) => {
-        const cell = document.createElement("span")
-        cell.className = "figure"
-        cell.textContent = String(value)
-        cell.title = `${value} ${unit}`
-        return cell
-      }
-      const view = document.createElement("button")
-      view.type = "button"
-      view.textContent = "Watch"
-      view.addEventListener("click", () => {
-        go(farmPath)
-        watch(entry)
-      })
-      row.append(name, figure(entry.carrots, "carrots"), figure(entry.ticks, "ticks"), figure(entry.chars, "characters"), view)
-      return row
-    }))
-    note.hidden = entries.length > 0 && home.shared && !failed
-    note.textContent = failed
-      ? "The leaderboard could not be reached. Try again in a moment."
-      : entries.length === 0
-        ? "No runs yet. Finish the day and submit yours."
-        : home.shared ? "" : "Only your own runs show here until the shared leaderboard is switched on."
-  }
-  // Two pages share the header: the farm at /day/N, and its leaderboard at /day/N/leaderboard.
-  const farmPath = `/day/${day.id}`
-  const boardPath = `${farmPath}/leaderboard`
-  const boardPage = el("board-page")
-  const boardLink = document.querySelector<HTMLAnchorElement>(".board-open")!
-  const backLink = document.querySelector<HTMLAnchorElement>(".board-back")!
-  const route = () => {
-    const onBoard = location.pathname.replace(/\/$/, "") === boardPath
-    boardPage.hidden = !onBoard
-    // The farm keeps its place underneath; it only stops drawing while it is covered.
-    farm.pause(onBoard)
-    boardLink.href = onBoard ? farmPath : boardPath
-    if (onBoard) {
-      boardLink.setAttribute("aria-current", "page")
-      void drawBoard()
-    } else {
-      boardLink.removeAttribute("aria-current")
-    }
-  }
-  const go = (path: string) => {
-    if (location.pathname !== path) history.pushState(null, "", path)
-    // Cross-fade between the farm and the board where the browser can.
-    const fade = (document as { startViewTransition?: (change: () => void) => unknown }).startViewTransition
-    if (fade === undefined) route()
-    else fade.call(document, route)
-  }
-  boardLink.hidden = false
-  backLink.href = farmPath
-  for (const link of [boardLink, backLink]) {
-    link.addEventListener("click", (event) => {
-      // Plain clicks stay in the page; modified clicks still open a new tab.
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
-      event.preventDefault()
-      go(new URL(link.href).pathname)
-    })
-  }
-  addEventListener("popstate", route)
-  route()
-  await drawBoard()
-
   // Back from signing in with a run in hand: submit it and show where it landed.
   try {
     const kept = sessionStorage.getItem(`nissefarm:pending:${day.id}`)
-    if (kept !== null && home.shared && home.person !== null) {
+    if (kept !== null && host.shared() && host.signedIn()) {
       sessionStorage.removeItem(`nissefarm:pending:${day.id}`)
       const pending = JSON.parse(kept) as { moves: string; chars: number }
-      await home.submit(day, { moves: pending.moves, chars: pending.chars })
-      go(boardPath)
+      await host.submit({ moves: pending.moves, chars: pending.chars })
+      host.openBoard()
     }
   } catch {
     // The run can be made and submitted again.
@@ -420,14 +328,13 @@ export const play = async (day: Day, redrawDoors: () => void): Promise<void> => 
       } catch {
         // Without storage the run has to be made again after signing in.
       }
-      location.assign(signInUrl())
+      location.assign(signInUrl(location.pathname))
       return
     }
     if (submit.dataset.does === "submit") {
       submit.disabled = true
       try {
-        await (await scores).submit(day, { moves: finished.moves, chars: finished.chars })
-        mine = { id: "me", name: "You", picture: null, mine: true, ...finished }
+        await host.submit({ moves: finished.moves, chars: finished.chars })
         store.write(`best:${day.id}`, String(Math.max(finished.carrots, Number(store.read(`best:${day.id}`) ?? 0))))
       } catch {
         submitLabel.textContent = "Could not submit. Try again"
@@ -437,7 +344,7 @@ export const play = async (day: Day, redrawDoors: () => void): Promise<void> => 
       submit.disabled = false
       showResult(null)
     }
-    go(boardPath)
+    host.openBoard()
   })
   document.querySelector("#tune")!.addEventListener("action", () => {
     showResult(null)
@@ -482,4 +389,7 @@ export const play = async (day: Day, redrawDoors: () => void): Promise<void> => 
   setPlaying(false)
   draw()
   requestAnimationFrame(loop)
+  // Everything is in place: the stage fades in whole.
+  el("stage").dataset.ready = ""
+  return { watch, pause: farm.pause }
 }
