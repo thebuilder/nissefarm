@@ -1,8 +1,8 @@
 import type { Entry } from "./scores/scores.ts"
 
 /**
- * A link that challenges whoever opens it. With a submitted run it names the
- * challenger, and the server fills the link preview with what that run scored.
+ * A link that challenges whoever opens it, offered on your own leaderboard row.
+ * It names the challenger, and the server fills the link preview with what their run scored.
  */
 export const challengeUrl = (day: number, mine: Entry | null): string => {
   const url = new URL(`/day/${day}`, location.origin)

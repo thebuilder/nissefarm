@@ -542,7 +542,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ranks li.head span { text-align: right; }
 .ranks .acts { display: flex; justify-content: end; gap: 6px; }
 .ranks .mine .acts button:first-child { border-color: var(--red); background: var(--red); color: var(--cream); }
-.choices ui-button[hidden] { display: none; }
 
 /* A door that cannot be played yet */
 .closed {
