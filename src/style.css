@@ -513,12 +513,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: 0 3px 0 #cbbd9f;
 }
 .board-back:hover { border-color: var(--red); color: var(--red); }
-.ranks { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; counter-reset: rank; }
+/* One grid for the whole board, so every row and the headings share the same columns. */
+.ranks { display: grid; grid-template-columns: 2ch minmax(0, 1fr) repeat(3, 6ch) auto; gap: 4px 12px; margin: 0; padding: 0; list-style: none; counter-reset: rank; }
 .ranks li {
   display: grid;
-  grid-template-columns: 2ch minmax(0, 1fr) repeat(3, 6ch) auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 12px;
   padding: 10px 12px;
   border-radius: 10px;
   counter-increment: rank;
