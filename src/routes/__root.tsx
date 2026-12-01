@@ -14,7 +14,8 @@ export const Route = createRootRoute({
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "Nissefarm" },
       { property: "og:description", content: description },
-      { name: "twitter:card", content: "summary_large_image" }
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:description", content: description }
     ],
     links: [
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },

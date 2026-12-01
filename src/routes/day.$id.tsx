@@ -11,23 +11,40 @@ import stage from "../stage.html?raw"
 
 /** A day's page. Its leaderboard is a page laid over it, so the farm keeps running underneath. */
 export const Route = createFileRoute("/day/$id")({
-  loader: async ({ params }) => {
+  // ?by=<person> makes the link a challenge from that person.
+  validateSearch: (search: Record<string, unknown>): { by?: string } => typeof search.by === "string" ? { by: search.by } : {},
+  loaderDeps: ({ search }) => ({ by: search.by }),
+  loader: async ({ params, deps }) => {
     if (!/^\d{1,2}$/.test(params.id)) throw notFound()
-    const page = await loadDay({ data: Number(params.id) })
+    const page = await loadDay({ data: { id: Number(params.id), by: deps.by } })
     if (page.answer.kind === "none") throw notFound()
     return page
   },
   head: ({ loaderData, params }) => {
     const title = `Nissefarm, day ${params.id}`
     const site = loaderData?.site ?? ""
+    const image = `${site}/og/day-${params.id}.jpg`
+    const dare = loaderData?.challenge ?? null
+    const carrots = dare === null ? "" : dare.carrots === 1 ? "1 carrot" : `${dare.carrots} carrots`
+    // A challenge link previews as the challenge: who, and the run to beat.
+    const shown = dare === null ? title : `${dare.name} harvested ${carrots} in ${dare.ticks} ticks on day ${params.id}. Beat that.`
     return {
       meta: [
         { title },
-        { property: "og:title", content: title },
+        { property: "og:title", content: shown },
         { property: "og:url", content: `${site}/day/${params.id}` },
-        { property: "og:image", content: `${site}/og/day-${params.id}.jpg` },
+        { property: "og:image", content: image },
         { property: "og:image:width", content: "1200" },
-        { property: "og:image:height", content: "630" }
+        { property: "og:image:height", content: "630" },
+        // Slack and X size the picture from the card tags, and want the picture named there too.
+        { name: "twitter:title", content: shown },
+        { name: "twitter:image", content: image },
+        ...(dare === null ? [] : [
+          { name: "twitter:label1", content: "Carrots" },
+          { name: "twitter:data1", content: String(dare.carrots) },
+          { name: "twitter:label2", content: "Ticks" },
+          { name: "twitter:data2", content: String(dare.ticks) }
+        ])
       ]
     }
   },

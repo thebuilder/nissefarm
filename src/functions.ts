@@ -21,8 +21,8 @@ export const newestDay = createServerFn({ method: "GET" }).handler(() => newest(
 
 /** One day's page: the calendar, what is behind this door right now, and who is asking. */
 export const loadDay = createServerFn({ method: "GET" })
-  .validator(wholeNumber)
-  .handler(async ({ data: id }) => {
+  .validator((data: { id: number; by?: string }) => ({ id: wholeNumber(data.id), by: typeof data.by === "string" ? data.by.slice(0, 40) : undefined }))
+  .handler(async ({ data: { id, by } }) => {
     const now = Date.now()
     const site = process.env.VERCEL_PROJECT_PRODUCTION_URL
     const answer = answerFor(id, now)
@@ -42,6 +42,8 @@ export const loadDay = createServerFn({ method: "GET" })
       shared,
       /** Best run first. Null when the database could not be reached. */
       board,
+      /** The run behind a challenge link, as the board holds it, so a link cannot claim a score nobody made. */
+      challenge: board?.filter((row) => row.id === by).map(({ name, carrots, ticks }) => ({ name, carrots, ticks }))[0] ?? null,
       site: site ? `https://${site}` : ""
     }
   })

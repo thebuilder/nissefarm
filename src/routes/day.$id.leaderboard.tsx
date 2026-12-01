@@ -1,5 +1,7 @@
 import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router"
+import { useState } from "react"
 import { useFarm } from "../farm.ts"
+import { challengeUrl, copy } from "../share.ts"
 
 export const Route = createFileRoute("/day/$id/leaderboard")({
   head: ({ params }) => ({ meta: [{ title: `Nissefarm, day ${params.id} leaderboard` }] }),
@@ -10,6 +12,7 @@ function Leaderboard() {
   const { id } = Route.useParams()
   const farm = useFarm()
   const navigate = useNavigate()
+  const [copied, setCopied] = useState<boolean | null>(null)
   // A day that cannot be played has no board yet.
   if (farm === null) return <Navigate to="/day/$id" params={{ id }} replace />
   const { day, entries, shared, failed } = farm
@@ -38,8 +41,15 @@ function Leaderboard() {
               <span className="figure" title={`${entry.carrots} carrots`}>{entry.carrots}</span>
               <span className="figure" title={`${entry.ticks} ticks`}>{entry.ticks}</span>
               <span className="figure" title={`${entry.chars} characters`}>{entry.chars}</span>
-              {/* Their moves replayed on your farm, never their code. */}
-              <button type="button" onClick={() => void navigate({ to: "/day/$id", params: { id } }).then(() => farm.watch(entry))}>Watch</button>
+              <span className="acts">
+                {entry.mine && (
+                  <button type="button" onClick={() => void copy(challengeUrl(day.id, entry)).then(setCopied)}>
+                    {copied === null ? "Challenge" : copied ? "Link copied" : "Could not copy"}
+                  </button>
+                )}
+                {/* Their moves replayed on your farm, never their code. */}
+                <button type="button" onClick={() => void navigate({ to: "/day/$id", params: { id } }).then(() => farm.watch(entry))}>Watch</button>
+              </span>
             </li>
           ))}
         </ol>

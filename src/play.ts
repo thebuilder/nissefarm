@@ -18,6 +18,7 @@ import type { Frame, RunResult } from "./runtime/execute.ts"
 import { replay } from "./runtime/execute.ts"
 import { runProgram } from "./runtime/run.ts"
 import { better, signInUrl, type Entry } from "./scores/scores.ts"
+import { challengeUrl, copy } from "./share.ts"
 import type { Day } from "./sim/types.ts"
 import { createFarmView } from "./view/farm-view.ts"
 
@@ -193,6 +194,13 @@ export const play = async (day: Day, host: Host): Promise<Game> => {
   const submit = document.querySelector<HTMLElementTagNameMap["ui-button"]>("#submit")!
   const submitLabel = submit.querySelector("button")!
 
+  const challenge = document.querySelector<HTMLElementTagNameMap["ui-button"]>("#challenge")!
+  const challengeLabel = challenge.querySelector("button")!
+  // Copies a link to this day for a colleague. Once a run is submitted, the link carries its score.
+  challenge.addEventListener("action", async () => {
+    challengeLabel.textContent = await copy(challengeUrl(day.id, host.mine())) ? "Link copied" : "Could not copy"
+  })
+
   /** The end of a run: what it earned, and the choice to submit it or keep tuning. */
   const showResult = (run: typeof finished) => {
     result.hidden = run === null
@@ -212,6 +220,8 @@ export const play = async (day: Day, host: Host): Promise<Game> => {
     const does = !improves ? "board" : host.shared() && !host.signedIn() ? "sign-in" : "submit"
     submitLabel.textContent = does === "submit" ? "Submit" : does === "sign-in" ? "Sign in with Slack to submit" : "Leaderboard"
     submit.dataset.does = does
+    challenge.hidden = run.carrots === 0
+    challengeLabel.textContent = "Challenge"
     if (complete) farm.celebrate()
   }
 
